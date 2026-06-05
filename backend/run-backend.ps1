@@ -11,9 +11,9 @@ if (-not (Test-Path $mavenCmd)) {
 }
 
 if ($existing) {
-    $pids = $existing | Select-Object -ExpandProperty OwningProcess -Unique
-    foreach ($pid in $pids) {
-        $process = Get-Process -Id $pid -ErrorAction SilentlyContinue
+    $procIds = $existing | Select-Object -ExpandProperty OwningProcess -Unique
+    foreach ($procId in $procIds) {
+        $process = Get-Process -Id $procId -ErrorAction SilentlyContinue
         if ($process) {
             Write-Output "检测到 8081 端口已被占用：PID=$($process.Id) Name=$($process.ProcessName)"
         }

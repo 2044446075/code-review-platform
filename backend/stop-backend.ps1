@@ -5,10 +5,10 @@ if (-not $connections) {
     exit 0
 }
 
-$pids = $connections | Select-Object -ExpandProperty OwningProcess -Unique
+$procIds = $connections | Select-Object -ExpandProperty OwningProcess -Unique
 
-foreach ($pid in $pids) {
-    $process = Get-Process -Id $pid -ErrorAction SilentlyContinue
+foreach ($procId in $procIds) {
+    $process = Get-Process -Id $procId -ErrorAction SilentlyContinue
     if ($process) {
         Write-Output "停止进程: PID=$($process.Id) Name=$($process.ProcessName)"
         Stop-Process -Id $process.Id -Force
