@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+
+JAVA_HOME='D:\SoftWare\IntelliJ IDEA 2025.3.3\jbr'
+MAVEN_CMD='D:\SoftWare\IntelliJ IDEA 2025.3.3\plugins\maven\lib\maven3\bin\mvn.cmd'
+
+if [ ! -f "$MAVEN_CMD" ]; then
+  echo "[ERROR] 未找到 Maven: $MAVEN_CMD"
+  exit 1
+fi
+
+cmd.exe /c "\"$MAVEN_CMD\" $*"

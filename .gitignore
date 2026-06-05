@@ -1,0 +1,20 @@
+# backend
+/backend/target/
+/backend/.mvn/
+
+# frontend
+/frontend/node_modules/
+/frontend/dist/
+
+# runtime
+/data/
+/.idea/
+/.serena/
+/.claude/
+*.log
+.env
+
+# research materials
+*.pdf
+*.doc
+*.docx
