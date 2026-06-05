@@ -42,10 +42,13 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.annotation.Resource;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -147,17 +150,34 @@ public class GitSyncService {
         String token = repositoryService.getPlainToken(repo);
         String remoteUrl = injectToken(repo.getRepoUrl(), token);
         if (!localDir.exists()) {
+            cloneRepositoryWithFallback(remoteUrl, repo.getDefaultBranch(), localDir);
+            return localDir;
+        }
+        try {
+            try (Git git = Git.open(localDir)) {
+                git.pull().call();
+            }
+        } catch (Exception ex) {
+            log.warn("JGit pull 失败，回退到本地 git 命令: {}", ex.getMessage());
+            runGitCommand(localDir.getParentFile(), "git", "-C", localDir.getAbsolutePath(), "pull");
+        }
+        return localDir;
+    }
+
+    private void cloneRepositoryWithFallback(String remoteUrl, String branch, File localDir) throws Exception {
+        try {
             CloneCommand cloneCommand = Git.cloneRepository()
                     .setURI(remoteUrl)
                     .setDirectory(localDir)
-                    .setBranch(repo.getDefaultBranch());
+                    .setBranch(branch);
             cloneCommand.call().close();
-            return localDir;
+        } catch (Exception ex) {
+            log.warn("JGit clone 失败，回退到本地 git 命令: {}", ex.getMessage());
+            if (localDir.exists()) {
+                deleteDirectory(localDir.toPath());
+            }
+            runGitCommand(localDir.getParentFile(), "git", "clone", "--branch", branch, remoteUrl, localDir.getAbsolutePath());
         }
-        try (Git git = Git.open(localDir)) {
-            git.pull().call();
-        }
-        return localDir;
     }
 
     private void syncCommits(RepositoryEntity repo, File localDir, boolean forceFull) throws Exception {
@@ -325,5 +345,37 @@ public class GitSyncService {
             return null;
         }
         return LocalDateTime.ofInstant(Instant.parse(value), ZoneId.systemDefault());
+    }
+
+    private void runGitCommand(File workingDirectory, String... command) {
+        try {
+            Process process = new ProcessBuilder(command)
+                    .directory(workingDirectory)
+                    .redirectErrorStream(true)
+                    .start();
+            String output = new String(process.getInputStream().readAllBytes());
+            int exitCode = process.waitFor();
+            if (exitCode != 0) {
+                throw new BusinessException("git 命令执行失败: " + output);
+            }
+        } catch (IOException | InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException("git 命令执行异常: " + ex.getMessage());
+        }
+    }
+
+    private void deleteDirectory(Path path) throws IOException {
+        if (!Files.exists(path)) {
+            return;
+        }
+        Files.walk(path)
+                .sorted(Comparator.reverseOrder())
+                .forEach(target -> {
+                    try {
+                        Files.deleteIfExists(target);
+                    } catch (IOException ex) {
+                        throw new RuntimeException(ex);
+                    }
+                });
     }
 }
