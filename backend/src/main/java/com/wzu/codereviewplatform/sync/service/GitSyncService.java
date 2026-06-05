@@ -73,7 +73,6 @@ public class GitSyncService {
     @Value("${app.git.workspace}")
     private String gitWorkspace;
 
-    @Transactional
     public SyncTaskEntity triggerSync(Long repoId, boolean forceFull) {
         RepositoryEntity repo = repositoryService.getEntity(repoId);
         SyncTaskEntity task = new SyncTaskEntity();
@@ -83,7 +82,13 @@ public class GitSyncService {
         task.setMessage("任务已创建，等待执行");
         syncTaskMapper.insert(task);
 
-        syncTaskExecutor.execute(() -> executeSync(task.getId(), forceFull));
+        syncTaskExecutor.execute(() -> {
+            try {
+                executeSync(task.getId(), forceFull);
+            } catch (Exception ex) {
+                log.error("异步同步任务执行失败, taskId={}", task.getId(), ex);
+            }
+        });
         return syncTaskMapper.selectById(task.getId());
     }
 
